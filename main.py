@@ -88,13 +88,254 @@ def logIn():
 
 
 def menuList():
-    Page()
-    print("Feature List:")
-    print("1. View Profile")
-    print("2. Search people")
-    print("3. Trending topic")
-    print("4. Post tweet")
+    while True:
+        Page()
+        print("Feature List:")
+        print("1. View Profile")
+        print("2. Search people")
+        print("3. Trending topic")
+        print("4. Post tweet")
+        print("5. Logout")
 
+        try:
+            choice = int(input("Enter your choice: "))
+
+            if choice == 1:
+                viewProfile()
+            elif choice == 2:
+                searchPeople()
+            elif choice == 3:
+                print("Trending topic feature coming soon!")
+                input("Press Enter to continue...")
+            elif choice == 4:
+                print("Post tweet feature coming soon!")
+                input("Press Enter to continue...")
+            elif choice == 5:
+                print("Logging out...")
+                break
+            else:
+                print("Invalid choice. Please try again.")
+                input("Press Enter to continue...")
+        except ValueError:
+            print("Invalid input. Please enter a number.")
+            input("Press Enter to continue...")
+            
+def viewProfile():
+    while True:
+        Page()
+        print(f"PROFILE: {"Username"}")
+        print("1. View Followers")
+        print("2. View Following")
+        print("3. Back to Menu")
+
+        try:
+            choice = int(input("Enter your choice: "))
+            
+            if choice == 1:
+                viewFollowers()
+            elif choice == 2:
+                viewFollowing()
+            elif choice == 3:
+                break
+            else:
+                print("Invalid choice. Please try again.")
+                input("Press Enter to continue...")
+        except ValueError:
+            print("Invalid input. Please enter a number.")
+            input("Press Enter to continue...")
+
+
+def viewFollowers():
+    Page()
+    print(f"FOLLOWERS OF {username}")
+    print("-" * 30)
+    
+    # Get followers (people who follow current_user)
+    response = (
+        supabase.table("Friend")
+        .select("Username")
+        .eq("UserFriendID", username)
+        .execute()
+    )
+    
+    followers = response.data
+    
+    if not followers:
+        print("You have no followers yet.")
+    else:
+        print(f"You have {len(followers)} follower(s):")
+        for i, follower in enumerate(followers, 1):
+            print(f"{i}. {follower['Username']}")
+    
+    input("\nPress Enter to go back...")
+
+def viewFollowing():
+    while True:
+        Page()
+        print(f"FOLLOWING BY {username}")
+        print("-" * 30)
+        
+        # Get following (people current_user follows)
+        response = (
+            supabase.table("Friend")
+            .select("UserFriendID")
+            .eq("Username", username)
+            .execute()
+        )
+        
+        following = response.data
+        
+        if not following:
+            print("You are not following anyone yet.")
+            input("\nPress Enter to go back...")
+            break
+        else:
+            print(f"You are following {len(following)} person(s):")
+            for i, follow in enumerate(following, 1):
+                print(f"{i}. {follow['UserFriendID']}")
+            
+            print(f"\n{len(following) + 1}. Back to Profile")
+            
+            try:
+                choice = int(input("\nEnter number to unfollow (or go back): "))
+                
+                if choice == len(following) + 1:
+                    break
+                elif 1 <= choice <= len(following):
+                    user_to_unfollow = following[choice - 1]['UserFriendID']
+                    unfollowUser(user_to_unfollow)
+                else:
+                    print("Invalid choice. Please try again.")
+                    input("Press Enter to continue...")
+            except ValueError:
+                print("Invalid input. Please enter a number.")
+                input("Press Enter to continue...")
+
+def unfollowUser(username_to_unfollow):
+    try:
+        # Remove the follow relationship
+        response = (
+            supabase.table("Friend")
+            .delete()
+            .eq("Username", current_user)
+            .eq("UserFriendID", username_to_unfollow)
+            .execute()
+        )
+        
+        print(f"\nSuccessfully unfollowed {username_to_unfollow}!")
+        input("Press Enter to continue...")
+        
+    except Exception as e:
+        print(f"Error unfollowing user: {e}")
+        input("Press Enter to continue...")
+
+def searchPeople():
+    while True:
+        Page()
+        print("SEARCH PEOPLE")
+        print("-" * 20)
+        
+        search_username = input("Enter username to search (or 'back' to return to menu): ").strip()
+        
+        if search_username.lower() == 'back':
+            break
+        
+        if search_username == username:
+            print("You cannot search for yourself!")
+            input("Press Enter to continue...")
+            continue
+        
+        # Search for the user
+        response = (
+            supabase.table("User")
+            .select("Username, Email")
+            .eq("Username", search_username)
+            .execute()
+        )
+        
+        user_data = response.data
+        
+        if not user_data:
+            print(f"\nUser '{search_username}' not found.")
+            print("1. Search again")
+            print("2. Back to menu")
+            
+            try:
+                choice = int(input("Enter your choice: "))
+                if choice == 1:
+                    continue
+                elif choice == 2:
+                    break
+                else:
+                    print("Invalid choice.")
+                    input("Press Enter to continue...")
+            except ValueError:
+                print("Invalid input.")
+                input("Press Enter to continue...")
+        else:
+            # User found
+            found_user = user_data[0]
+            print(f"\nUser found!")
+            print(f"Username: {found_user['Username']}")
+            print(f"Email: {found_user['Email']}")
+            
+            # Check if already following
+            follow_check = (
+                supabase.table("Friend")
+                .select("*")
+                .eq("Username", username)
+                .eq("UserFriendID", search_username)
+                .execute()
+            )
+            
+            is_following = bool(follow_check.data)
+            
+            print("\nOptions:")
+            if is_following:
+                print("1. Unfollow")
+            else:
+                print("1. Follow")
+            print("2. Search another person")
+            print("3. Back to menu")
+            
+            try:
+                choice = int(input("Enter your choice: "))
+                
+                if choice == 1:
+                    if is_following:
+                        unfollowUser(search_username)
+                    else:
+                        followUser(search_username)
+                elif choice == 2:
+                    continue
+                elif choice == 3:
+                    break
+                else:
+                    print("Invalid choice.")
+                    input("Press Enter to continue...")
+            except ValueError:
+                print("Invalid input.")
+                input("Press Enter to continue...")
+
+def followUser(username_to_follow):
+    try:
+        # Add follow relationship
+        response = (
+            supabase.table("Friend")
+            .insert({
+                "Username": username,
+                "UserFriendID": username_to_follow,
+                "RetweetRepost": 0
+            })
+            .execute()
+        )
+        
+        print(f"\nSuccessfully followed {username_to_follow}!")
+        input("Press Enter to continue...")
+        
+    except Exception as e:
+        print(f"Error following user: {e}")
+        input("Press Enter to continue...")
 
 
 
