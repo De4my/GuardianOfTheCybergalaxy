@@ -1,10 +1,12 @@
 import numpy as np
 import os, bcrypt
 from supabase import create_client, Client
-url: str = "https://accispquwzkovjfxiajk.supabase.co"
-key: str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjY2lzcHF1d3prb3ZqZnhpYWprIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDg2NDMxMjcsImV4cCI6MjA2NDIxOTEyN30.i9c3iyeuiKbo9HIgmrm5Tsz4YhGyU2XnRiE8N43yKPE"
+url: str = "https://chgwejcsshkinikmlpbv.supabase.co"
+key: str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZ3dlamNzc2hraW5pa21scGJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDk3MzMzNTMsImV4cCI6MjA2NTMwOTM1M30.YDD7cJRMqf5gpJjk0pbP9yY0bk5M87WsigpflOswRsE"
 supabase: Client = create_client(url, key)
 from datetime import date
+
+userInfo = {}
 
 def Page():
     print("*******************************************************************")
@@ -30,7 +32,7 @@ def signUp():
 
     username = input('Enter your unique username:')
 
-    check_response = supabase.table("User").select("Username").eq("Username", username).execute()
+    check_response = supabase.table("user").select("username").eq("username", username).execute()
 
     if check_response.data:
         print(f"\n The username '{username}' is already taken. Please choose a different one.")
@@ -45,8 +47,8 @@ def signUp():
 
         # Store the hashed password
         response = (
-            supabase.table("User")
-            .insert({"Username": username, "Email": email, "Password": hashed_password})
+            supabase.table("user")
+            .insert({"username": username, "email": email, "password": hashed_password})
             .execute()
         )
         print("\n")
@@ -56,18 +58,14 @@ def logIn():
     print("LOGIN TIME ^_*")
 
     username = input('Enter your username:')
-
-    
-
-
     password = input('Enter your password:')
 
 
     # Get stored user
     response = (
-        supabase.table("User")
-        .select("Password")
-        .eq("Username", username)
+        supabase.table("user")
+        .select("*")
+        .eq("username", username)
         .execute()
     )
 
@@ -75,16 +73,19 @@ def logIn():
 
     if not user_data:
         print("Invalid username or password.")
-        return
+        exit()
 
-    stored_hashed_pw = user_data[0]['Password']
+    stored_hashed_pw = user_data[0]['password']
 
     # Verify password
     if bcrypt.checkpw(password.encode('utf-8'), stored_hashed_pw.encode('utf-8')):
+        global userInfo 
+        userInfo = user_data[0]
         print(f"\nWelcome, {username}!")
         os.system('cls' if os.name == 'nt' else 'clear')
     else:
         print("Invalid username or password.")
+        exit()
 
 
 def menuList():
@@ -105,11 +106,9 @@ def menuList():
             elif choice == 2:
                 searchPeople()
             elif choice == 3:
-                print("Trending topic feature coming soon!")
-                input("Press Enter to continue...")
+                viewTrend()
             elif choice == 4:
-                print("Post tweet feature coming soon!")
-                input("Press Enter to continue...")
+                postTweet()
             elif choice == 5:
                 print("Logging out...")
                 break
@@ -123,7 +122,7 @@ def menuList():
 def viewProfile():
     while True:
         Page()
-        print(f"PROFILE: {"Username"}")
+        print(f"PROFILE: {userInfo['username']}")
         print("1. View Followers")
         print("2. View Following")
         print("3. Back to Menu")
@@ -147,14 +146,14 @@ def viewProfile():
 
 def viewFollowers():
     Page()
-    print(f"FOLLOWERS OF {username}")
+    print(f"FOLLOWERS OF {userInfo['username']}")
     print("-" * 30)
     
     # Get followers (people who follow current_user)
     response = (
-        supabase.table("Friend")
-        .select("Username")
-        .eq("UserFriendID", username)
+        supabase.table("user_relation")
+        .select("*")
+        .eq("user_id", userInfo['user_id'])
         .execute()
     )
     
@@ -164,22 +163,31 @@ def viewFollowers():
         print("You have no followers yet.")
     else:
         print(f"You have {len(followers)} follower(s):")
-        for i, follower in enumerate(followers, 1):
-            print(f"{i}. {follower['Username']}")
+        follower_ids = [follower['follower_id'] for follower in followers]
+        response = (
+            supabase.table("user")
+            .select("*")
+            .in_("user_id", follower_ids)
+            .execute()
+        )
+        followerInfo = response.data
+
+        for i, follower in enumerate(followerInfo, 1):
+            print(f"{i}. {follower['username']}")
     
     input("\nPress Enter to go back...")
 
 def viewFollowing():
     while True:
         Page()
-        print(f"FOLLOWING BY {username}")
+        print(f"FOLLOWING BY {userInfo['username']}")
         print("-" * 30)
         
         # Get following (people current_user follows)
         response = (
-            supabase.table("Friend")
-            .select("UserFriendID")
-            .eq("Username", username)
+            supabase.table("user_relation")
+            .select("*")
+            .eq("follower_id", userInfo['user_id'])
             .execute()
         )
         
@@ -191,18 +199,27 @@ def viewFollowing():
             break
         else:
             print(f"You are following {len(following)} person(s):")
-            for i, follow in enumerate(following, 1):
-                print(f"{i}. {follow['UserFriendID']}")
+            following_ids = [follow['user_id'] for follow in following]
+            response = (
+                supabase.table("user")
+                .select("*")
+                .in_("user_id", following_ids)
+                .execute()
+            )
+            followingInfo = response.data
+
+            for i, follow in enumerate(followingInfo, 1):
+                print(f"{i}. {follow['username']}")
             
-            print(f"\n{len(following) + 1}. Back to Profile")
+            print(f"\n{len(followingInfo) + 1}. Back to Profile")
             
             try:
                 choice = int(input("\nEnter number to unfollow (or go back): "))
                 
-                if choice == len(following) + 1:
+                if choice == len(followingInfo) + 1:
                     break
-                elif 1 <= choice <= len(following):
-                    user_to_unfollow = following[choice - 1]['UserFriendID']
+                elif 1 <= choice <= len(followingInfo):
+                    user_to_unfollow = followingInfo[choice - 1]
                     unfollowUser(user_to_unfollow)
                 else:
                     print("Invalid choice. Please try again.")
@@ -211,18 +228,18 @@ def viewFollowing():
                 print("Invalid input. Please enter a number.")
                 input("Press Enter to continue...")
 
-def unfollowUser(username_to_unfollow):
+def unfollowUser(user_to_unfollow):
     try:
         # Remove the follow relationship
         response = (
-            supabase.table("Friend")
+            supabase.table("user_relation")
             .delete()
-            .eq("Username", current_user)
-            .eq("UserFriendID", username_to_unfollow)
+            .eq("follower_id", userInfo['user_id'])
+            .eq("user_id", user_to_unfollow['user_id'])
             .execute()
         )
         
-        print(f"\nSuccessfully unfollowed {username_to_unfollow}!")
+        print(f"\nSuccessfully unfollowed {user_to_unfollow['username']}!")
         input("Press Enter to continue...")
         
     except Exception as e:
@@ -240,16 +257,16 @@ def searchPeople():
         if search_username.lower() == 'back':
             break
         
-        if search_username == username:
+        if search_username == userInfo['username']:
             print("You cannot search for yourself!")
             input("Press Enter to continue...")
             continue
         
         # Search for the user
         response = (
-            supabase.table("User")
-            .select("Username, Email")
-            .eq("Username", search_username)
+            supabase.table("user")
+            .select("*")
+            .eq("username", search_username)
             .execute()
         )
         
@@ -276,15 +293,15 @@ def searchPeople():
             # User found
             found_user = user_data[0]
             print(f"\nUser found!")
-            print(f"Username: {found_user['Username']}")
-            print(f"Email: {found_user['Email']}")
+            print(f"Username: {found_user['username']}")
+            print(f"Email: {found_user['email']}")
             
             # Check if already following
             follow_check = (
-                supabase.table("Friend")
+                supabase.table("user_relation")
                 .select("*")
-                .eq("Username", username)
-                .eq("UserFriendID", search_username)
+                .eq("user_id", found_user['user_id'])
+                .eq("follower_id", userInfo['user_id'])
                 .execute()
             )
             
@@ -303,9 +320,9 @@ def searchPeople():
                 
                 if choice == 1:
                     if is_following:
-                        unfollowUser(search_username)
+                        unfollowUser(found_user)
                     else:
-                        followUser(search_username)
+                        followUser(found_user)
                 elif choice == 2:
                     continue
                 elif choice == 3:
@@ -317,29 +334,85 @@ def searchPeople():
                 print("Invalid input.")
                 input("Press Enter to continue...")
 
-def followUser(username_to_follow):
+def followUser(user_to_follow):
     try:
         # Add follow relationship
         response = (
-            supabase.table("Friend")
+            supabase.table("user_relation")
             .insert({
-                "Username": username,
-                "UserFriendID": username_to_follow,
-                "RetweetRepost": 0
+                "user_id": user_to_follow['user_id'],
+                "follower_id": userInfo['user_id'],
             })
             .execute()
         )
         
-        print(f"\nSuccessfully followed {username_to_follow}!")
+        print(f"\nSuccessfully followed {user_to_follow['username']}!")
         input("Press Enter to continue...")
         
     except Exception as e:
         print(f"Error following user: {e}")
         input("Press Enter to continue...")
 
+def postTweet():
+    Page()
+    print("POST TWEET")
+    print("-" * 30)
 
+    content = input("What's happening:")
 
+    response = (
+        supabase.table("post")
+        .insert({"content":content, "user_id": userInfo['user_id']})
+        .execute()
+    )
 
+    print(f"\nSuccessfully post a tweet!")
+
+def viewTrend():
+    while True:
+        Page()
+        print("TRENDING TOPICS")
+        print("-" * 30)
+
+        response = supabase.rpc("get_trending_posts").execute()
+
+        if not response.data:
+            print("Failed to load trending posts.")
+            input("Press Enter to continue...")
+            break
+
+        trendPost = response.data
+
+        for i, post in enumerate(trendPost, 1):
+            print(f"{i}. {post['content']}")
+        
+        print(f"\n{len(trendPost) + 1}. Back to Main")
+
+        try:
+            choice = int(input("\nSelect post (or go back): "))
+            
+            if choice == len(trendPost) + 1:
+                break
+            elif 1 <= choice <= len(trendPost):
+                post_to_view = trendPost[choice - 1]
+                viewPost(post_to_view)
+            else:
+                print("Invalid choice. Please try again.")
+                input("Press Enter to continue...")
+        except ValueError:
+            print("Invalid input. Please enter a number.")
+            input("Press Enter to continue...")
+
+def viewPost(post_to_view):
+    Page()
+    print("TRENDING TOPIC")
+    print("-" * 30)
+
+    print(post_to_view['content'])
+    print("\nComments:\n")
+    
+
+    
 
 
 
