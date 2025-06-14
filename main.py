@@ -267,6 +267,7 @@ def searchPeople():
             supabase.table("user")
             .select("*")
             .eq("username", search_username)
+            .eq("status", userInfo['status'])
             .execute()
         )
         
@@ -353,20 +354,43 @@ def followUser(user_to_follow):
         print(f"Error following user: {e}")
         input("Press Enter to continue...")
 
-def postTweet():
+def postTweet(refer_post=False):
     Page()
-    print("POST TWEET")
-    print("-" * 30)
 
-    content = input("What's happening:")
+    if not refer_post:
+        print("POST TWEET")
+        print("-" * 30)
 
-    response = (
-        supabase.table("post")
-        .insert({"content":content, "user_id": userInfo['user_id']})
-        .execute()
-    )
+        content = input("What's happening:")
 
-    print(f"\nSuccessfully post a tweet!")
+        response = (
+            supabase.table("post")
+            .insert({"content":content, "user_id": userInfo['user_id']})
+            .execute()
+        )
+
+        if response.data:
+            print("\nSuccessfully post a tweet!")
+        else:
+            print("\nSorry! Post tweet failed.")
+
+    else:
+        print("POST COMMENT")
+        print("-" * 30)
+
+        content = input("Your comment:")
+
+        response = (
+            supabase.table("post")
+            .insert({"content":content, "user_id": userInfo['user_id'], "comment_on": refer_post['post_id']})
+            .execute()
+        )
+
+        if response.data:
+            print("\nSuccessfully post a comment!")
+        else:
+            print("\nSorry! Post comment failed.")
+
 
 def viewTrend():
     while True:
@@ -395,7 +419,33 @@ def viewTrend():
                 break
             elif 1 <= choice <= len(trendPost):
                 post_to_view = trendPost[choice - 1]
-                viewPost(post_to_view)
+                response = (
+                    supabase.table('like')
+                    .select('*')
+                    .eq('post_id',post_to_view['post_id'])
+                    .eq('user_id',userInfo['user_id'])
+                    .execute()
+                )
+
+                if response.data:
+                    likeStatus = True
+                else:
+                    likeStatus = False
+                
+                response = (
+                    supabase.table('retweet')
+                    .select('*')
+                    .eq('post_id',post_to_view['post_id'])
+                    .eq('user_id',userInfo['user_id'])
+                    .execute()
+                )
+
+                if response.data:
+                    retweetStatus = True
+                else:
+                    retweetStatus = False
+                
+                viewPost(post_to_view, retweetStatus, likeStatus)
             else:
                 print("Invalid choice. Please try again.")
                 input("Press Enter to continue...")
@@ -403,16 +453,128 @@ def viewTrend():
             print("Invalid input. Please enter a number.")
             input("Press Enter to continue...")
 
-def viewPost(post_to_view):
-    Page()
-    print("TRENDING TOPIC")
-    print("-" * 30)
+def viewPost(post_to_view, retweetStatus, likeStatus):
+    while True:
+        Page()
+        print("TRENDING TOPIC")
+        print("-" * 30)
 
-    print(post_to_view['content'])
-    print("\nComments:\n")
-    
+        print(post_to_view['content'])
+        print("\nComments:")
 
+        response = (
+            supabase.table('post')
+            .select('*','user:user_id (*)')
+            .eq('comment_on', post_to_view['post_id'])
+            .execute()
+        )
+
+        if not response.data:
+            print('~ No comment yet')
+        else:
+            comments = response.data
+
+            for i, comment in enumerate(comments, 1):
+                print(f"{comment['user']['username']} ~ {comment['content']}")
+
+        
+        if retweetStatus:
+            print("\n1. Unretweet post")
+        else:
+            print("\n1. Retweet post")        
+
+        if likeStatus:
+            print("2. Unlike post")
+        else:
+            print("2. Like post")
+        
+        print("3. Make comment")
+        print("4. Back to Menu")
+
+        try:
+            choice = int(input("\nEnter your choice: "))
+            
+            if choice == 1 and retweetStatus:
+                engagePost('unretweet', post_to_view)
+            elif choice == 1 and not retweetStatus:
+                engagePost('retweet', post_to_view)
+            elif choice == 2 and likeStatus:
+                engagePost('unlike', post_to_view)
+            elif choice == 2 and not likeStatus:
+                engagePost('like', post_to_view)
+            elif choice == 3:
+                engagePost('comment', post_to_view)
+            elif choice == 4:
+                break
+            else:
+                print("Invalid choice.")
+                input("Press Enter to continue...")
+        except ValueError:
+            print("Invalid input.")
+            input("Press Enter to continue...")
+
+def engagePost(action, post_to_engage):
+    if(action == 'retweet'):
+        response = (
+            supabase.table('retweet')
+            .insert({"post_id": post_to_engage['post_id'], "user_id": userInfo['user_id']})
+            .execute()
+        )
+
+        if not response.data:
+            print("Sorry! Retweet failed.")
+            print(response)
+        else:
+            print("Successfully retweet post.")
     
+    if(action == 'unretweet'):
+        response = (
+            supabase.table('retweet')
+            .delete()
+            .eq('user_id', userInfo['user_id'])
+            .eq('post_id', post_to_engage['post_id'])
+            .execute()
+        )
+
+        if not response.data:
+            print("Sorry! Unretweet failed.")
+            print(response)
+        else:
+            print("Successfully unretweet post.")
+
+
+    if(action == 'like'):
+        response = (
+            supabase.table('like')
+            .insert({"post_id": post_to_engage['post_id'], "user_id": userInfo['user_id']})
+            .execute()
+        )
+
+        if not response.data:
+            print("Sorry! Like failed.")
+            print(response)
+        else:
+            print("Successfully like post.")
+
+    if(action == 'unlike'):
+        response = (
+            supabase.table('like')
+            .delete()
+            .eq('user_id', userInfo['user_id'])
+            .eq('post_id', post_to_engage['post_id'])
+            .execute()
+        )
+
+        if not response.data:
+            print("Sorry! Unlike failed.")
+            print(response)
+        else:
+            print("Successfully unlike post.")
+
+    if(action == 'comment'):
+        postTweet(post_to_engage)
+
+    viewTrend()
 
 
 
