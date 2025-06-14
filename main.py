@@ -154,6 +154,7 @@ def viewFollowers():
         supabase.table("user_relation")
         .select("*")
         .eq("user_id", userInfo['user_id'])
+        .eq('status', 'active')
         .execute()
     )
     
@@ -188,6 +189,7 @@ def viewFollowing():
             supabase.table("user_relation")
             .select("*")
             .eq("follower_id", userInfo['user_id'])
+            .eq('status', "active")
             .execute()
         )
         
@@ -355,41 +357,48 @@ def followUser(user_to_follow):
         input("Press Enter to continue...")
 
 def postTweet(refer_post=False):
-    Page()
+    while True:
+        Page()
 
-    if not refer_post:
-        print("POST TWEET")
-        print("-" * 30)
+        if not refer_post:
+            print("POST TWEET")
+            print("-" * 30)
 
-        content = input("What's happening:")
+            content = input("What's happening (or 'back' to return to menu): ").strip()
+            
+            if content.lower() == 'back':
+                break
 
-        response = (
-            supabase.table("post")
-            .insert({"content":content, "user_id": userInfo['user_id']})
-            .execute()
-        )
+            response = (
+                supabase.table("post")
+                .insert({"content":content, "user_id": userInfo['user_id']})
+                .execute()
+            )
 
-        if response.data:
-            print("\nSuccessfully post a tweet!")
+            if response.data:
+                print("\nSuccessfully post a tweet!")
+            else:
+                print("\nSorry! Post tweet failed.")
+
         else:
-            print("\nSorry! Post tweet failed.")
+            print("POST COMMENT")
+            print("-" * 30)
 
-    else:
-        print("POST COMMENT")
-        print("-" * 30)
+            content = input("Your comment (or 'back' to return to menu): ").strip()
 
-        content = input("Your comment:")
+            if content.lower() == 'back':
+                break
 
-        response = (
-            supabase.table("post")
-            .insert({"content":content, "user_id": userInfo['user_id'], "comment_on": refer_post['post_id']})
-            .execute()
-        )
+            response = (
+                supabase.table("post")
+                .insert({"content":content, "user_id": userInfo['user_id'], "comment_on": refer_post['post_id']})
+                .execute()
+            )
 
-        if response.data:
-            print("\nSuccessfully post a comment!")
-        else:
-            print("\nSorry! Post comment failed.")
+            if response.data:
+                print("\nSuccessfully post a comment!")
+            else:
+                print("\nSorry! Post comment failed.")
 
 
 def viewTrend():
