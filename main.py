@@ -5,6 +5,9 @@ url: str = "https://chgwejcsshkinikmlpbv.supabase.co"
 key: str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZ3dlamNzc2hraW5pa21scGJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDk3MzMzNTMsImV4cCI6MjA2NTMwOTM1M30.YDD7cJRMqf5gpJjk0pbP9yY0bk5M87WsigpflOswRsE"
 supabase: Client = create_client(url, key)
 from datetime import date
+from prediction import classify_tweet
+import nltk
+nltk.download('punkt_tab')
 
 userInfo = {}
 
@@ -248,6 +251,95 @@ def unfollowUser(user_to_unfollow):
         print(f"Error unfollowing user: {e}")
         input("Press Enter to continue...")
 
+# def searchPeople():
+#     while True:
+#         Page()
+#         print("SEARCH PEOPLE")
+#         print("-" * 20)
+        
+#         search_username = input("Enter username to search (or 'back' to return to menu): ").strip()
+        
+#         if search_username.lower() == 'back':
+#             break
+        
+#         if search_username == userInfo['username']:
+#             print("You cannot search for yourself!")
+#             input("Press Enter to continue...")
+#             continue
+        
+#         # Search for the user
+#         response = (
+#             supabase.table("user")
+#             .select("*")
+#             .eq("username", search_username)
+#             .eq("status", userInfo['status'])
+#             .execute()
+#         )
+        
+#         user_data = response.data
+        
+#         if not user_data:
+#             print(f"\nUser '{search_username}' not found.")
+#             print("1. Search again")
+#             print("2. Back to menu")
+            
+#             try:
+#                 choice = int(input("Enter your choice: "))
+#                 if choice == 1:
+#                     continue
+#                 elif choice == 2:
+#                     break
+#                 else:
+#                     print("Invalid choice.")
+#                     input("Press Enter to continue...")
+#             except ValueError:
+#                 print("Invalid input.")
+#                 input("Press Enter to continue...")
+#         else:
+#             # User found
+#             found_user = user_data[0]
+#             print(f"\nUser found!")
+#             print(f"Username: {found_user['username']}")
+#             print(f"Email: {found_user['email']}")
+            
+#             # Check if already following
+#             follow_check = (
+#                 supabase.table("user_relation")
+#                 .select("*")
+#                 .eq("user_id", found_user['user_id'])
+#                 .eq("follower_id", userInfo['user_id'])
+#                 .execute()
+#             )
+            
+#             is_following = bool(follow_check.data)
+            
+#             print("\nOptions:")
+#             if is_following:
+#                 print("1. Unfollow")
+#             else:
+#                 print("1. Follow")
+#             print("2. Search another person")
+#             print("3. Back to menu")
+            
+#             try:
+#                 choice = int(input("Enter your choice: "))
+                
+#                 if choice == 1:
+#                     if is_following:
+#                         unfollowUser(found_user)
+#                     else:
+#                         followUser(found_user)
+#                 elif choice == 2:
+#                     continue
+#                 elif choice == 3:
+#                     break
+#                 else:
+#                     print("Invalid choice.")
+#                     input("Press Enter to continue...")
+#             except ValueError:
+#                 print("Invalid input.")
+#                 input("Press Enter to continue...")
+
 def searchPeople():
     while True:
         Page()
@@ -264,19 +356,19 @@ def searchPeople():
             input("Press Enter to continue...")
             continue
         
-        # Search for the user
+        # Search for the user with status matching current user
         response = (
             supabase.table("user")
             .select("*")
             .eq("username", search_username)
-            .eq("status", userInfo['status'])
+            .eq("status", userInfo['status'])  # Only find users with matching status
             .execute()
         )
         
         user_data = response.data
         
         if not user_data:
-            print(f"\nUser '{search_username}' not found.")
+            print(f"\nUser '{search_username}' not found or status mismatch.")
             print("1. Search again")
             print("2. Back to menu")
             
@@ -293,11 +385,12 @@ def searchPeople():
                 print("Invalid input.")
                 input("Press Enter to continue...")
         else:
-            # User found
+            # User found with matching status
             found_user = user_data[0]
             print(f"\nUser found!")
             print(f"Username: {found_user['username']}")
             print(f"Email: {found_user['email']}")
+            print(f"Status: {found_user['status']}")
             
             # Check if already following
             follow_check = (
@@ -336,7 +429,7 @@ def searchPeople():
             except ValueError:
                 print("Invalid input.")
                 input("Press Enter to continue...")
-
+                
 def followUser(user_to_follow):
     try:
         # Add follow relationship
@@ -356,6 +449,49 @@ def followUser(user_to_follow):
         print(f"Error following user: {e}")
         input("Press Enter to continue...")
 
+# def postTweet(refer_post=False):
+#     while True:
+#         Page()
+
+#         if not refer_post:
+#             print("POST TWEET")
+#             print("-" * 30)
+
+#             content = input("What's happening (or 'back' to return to menu): ").strip()
+            
+#             if content.lower() == 'back':
+#                 break
+
+#             response = (
+#                 supabase.table("post")
+#                 .insert({"content":content, "user_id": userInfo['user_id']})
+#                 .execute()
+#             )
+
+#             if response.data:
+#                 print("\nSuccessfully post a tweet!")
+#             else:
+#                 print("\nSorry! Post tweet failed.")
+
+#         else:
+#             print("POST COMMENT")
+#             print("-" * 30)
+
+#             content = input("Your comment (or 'back' to return to menu): ").strip()
+
+#             if content.lower() == 'back':
+#                 break
+
+#             response = (
+#                 supabase.table("post")
+#                 .insert({"content":content, "user_id": userInfo['user_id'], "comment_on": refer_post['post_id']})
+#                 .execute()
+#             )
+
+#             if response.data:
+#                 print("\nSuccessfully post a comment!")
+#             else:
+#                 print("\nSorry! Post comment failed.")
 def postTweet(refer_post=False):
     while True:
         Page()
@@ -369,16 +505,20 @@ def postTweet(refer_post=False):
             if content.lower() == 'back':
                 break
 
-            response = (
-                supabase.table("post")
-                .insert({"content":content, "user_id": userInfo['user_id']})
-                .execute()
-            )
-
+            category = classify_tweet(content)
+            response = supabase.table("post").insert({
+                "content": content,
+                "user_id": userInfo['user_id'],
+                "category": category  # Will be "Normal" or "Cyberbullying"
+            }).execute()
             if response.data:
-                print("\nSuccessfully post a tweet!")
+
+                print("Successfully posted a tweet!")
+                input("Press Enter to continue...")
+                break
             else:
                 print("\nSorry! Post tweet failed.")
+                input("Press Enter to continue...")
 
         else:
             print("POST COMMENT")
@@ -389,17 +529,31 @@ def postTweet(refer_post=False):
             if content.lower() == 'back':
                 break
 
+            # Classify the comment before posting
+            category = classify_tweet(content)
+            
             response = (
                 supabase.table("post")
-                .insert({"content":content, "user_id": userInfo['user_id'], "comment_on": refer_post['post_id']})
+                .insert({
+                    "content": content, 
+                    "user_id": userInfo['user_id'], 
+                    "comment_on": refer_post['post_id'],
+                    "category": category  # Will be "Normal" or "Cyberbullying"
+                })
                 .execute()
             )
 
             if response.data:
-                print("\nSuccessfully post a comment!")
+                if category == "Cyberbullying":
+                    print("\n⚠️ WARNING: Your comment has been flagged as potential cyberbullying!")
+                    print("Please be respectful in your comments.")
+                else:
+                    print("\n✅ Successfully posted a comment!")
+                input("Press Enter to continue...")
+                break
             else:
                 print("\nSorry! Post comment failed.")
-
+                input("Press Enter to continue...")
 
 def viewTrend():
     while True:
